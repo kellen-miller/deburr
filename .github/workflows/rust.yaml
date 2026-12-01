@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: kellen-miller/ci/.github/actions/rust-check@4f4e514ee184fbd03b393a6d0e4bccb5eea63a9a # main
+      - uses: kellen-miller/ci/.github/actions/rust-check@1da6d939258d8afc9aa2021f9b20a61fc76c3468 # main
         with:
           checks: ${{ matrix.checks }}
           cache-key: ${{ matrix.os }}
