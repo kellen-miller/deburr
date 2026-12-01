@@ -46,7 +46,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: next
-        uses: kellen-miller/ci/.github/actions/release@1da6d939258d8afc9aa2021f9b20a61fc76c3468 # main
+        uses: kellen-miller/ci/.github/actions/release@82e201f2adc476bd0538b5ddeac19d3f74fba284 # main
         with:
           dry-run: 'true'
           token: ${{ github.token }}
