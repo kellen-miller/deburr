@@ -709,7 +709,7 @@ dependencies = [
 [[package]]
 name = "tree-sitter-go"
 version = "0.25.0"
-source = "git+https://github.com/kellen-miller/tree-sitter-go?rev=2346a3ab1bb3857b48b29d779a1ef9799a248cd7#2346a3ab1bb3857b48b29d779a1ef9799a248cd7"
+source = "git+https://github.com/kellen-miller/tree-sitter-go?rev=3d7c1bb677529588955dd48857cd184550bf76ef#3d7c1bb677529588955dd48857cd184550bf76ef"
 dependencies = [
  "cc",
  "tree-sitter-language",
@@ -734,7 +734,7 @@ dependencies = [
 [[package]]
 name = "tree-sitter-typescript"
 version = "0.23.2"
-source = "git+https://github.com/kellen-miller/tree-sitter-typescript?rev=75b3874edb2dc714fb1fd77a32013d0f8699989f#75b3874edb2dc714fb1fd77a32013d0f8699989f"
+source = "git+https://github.com/kellen-miller/tree-sitter-typescript?rev=9be38cb0eb82174cdde52dde788bf576a91e753b#9be38cb0eb82174cdde52dde788bf576a91e753b"
 dependencies = [
  "cc",
  "tree-sitter-language",

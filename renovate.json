@@ -12,6 +12,13 @@
       ]
     },
     {
+      "description": "The Go and TypeScript grammars are pinned to deburr-patches fork revisions; Renovate would move them to the unpatched fork default branch. Update them by hand.",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["tree-sitter-go", "tree-sitter-typescript"],
+      "matchDatasources": ["git-refs"],
+      "enabled": false
+    },
+    {
       "description": "tree-sitter links a C library, so the runtime and its grammars must resolve together.",
       "matchManagers": ["cargo"],
       "matchPackageNames": ["/^tree-sitter/"],
