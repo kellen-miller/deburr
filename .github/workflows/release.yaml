@@ -9,8 +9,16 @@ name: Release
 # only then publish. A failure before publishing deletes the draft; a failed
 # install from the real download URL after publishing deletes the release and
 # its tag, so a re-run starts clean. A manual dry run performs the assembly and
-# verification but
-# creates nothing.
+# verification but creates nothing.
+#
+# Before building a publishing run, the version job writes the release version
+# into Cargo.toml and Cargo.lock with kellen-miller/ci's commit-release-version
+# and pushes that commit straight to main; every later job checks out that
+# commit, and the release tag points at it. The push uses a kellen-miller-release
+# App token (RELEASE_APP_CLIENT_ID / RELEASE_APP_PRIVATE_KEY); that App is the
+# always-bypass actor on the main rulesets. The commit's skip-ci marker keeps it
+# from starting a second release run. If main moved since this run started, the
+# job stops before writing anything; re-run from current main.
 
 on:
   push:
@@ -40,6 +48,7 @@ jobs:
       build: ${{ steps.plan.outputs.build }}
       publish: ${{ steps.plan.outputs.publish }}
       version: ${{ steps.plan.outputs.version }}
+      commit: ${{ steps.sync.outputs.commit || github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -80,6 +89,23 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           printf 'build=%s publish=%s version=%s\n' "$build" "$publish" "$version"
 
+      # Publishing runs push the release version to main as the
+      # kellen-miller-release App, which bypasses the PR and status-check
+      # rulesets; every later job builds and tags that commit.
+      - id: app
+        if: ${{ steps.plan.outputs.publish == 'true' }}
+        uses: kellen-miller/ci/.github/actions/github-app-auth@0dfacb0e4df7a459bf2b26eb182dcc28e701de74 # v2.2.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          configure-git: 'true'
+      - id: sync
+        if: ${{ steps.plan.outputs.publish == 'true' }}
+        uses: kellen-miller/ci/.github/actions/commit-release-version@0dfacb0e4df7a459bf2b26eb182dcc28e701de74 # v2.2.0
+        with:
+          version: ${{ steps.plan.outputs.version }}
+          token: ${{ steps.app.outputs.token }}
+
   build:
     name: Build ${{ matrix.target }}
     needs: version
@@ -113,6 +139,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          ref: ${{ needs.version.outputs.commit }}
 
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
@@ -171,12 +198,13 @@ jobs:
       PUBLISH: ${{ needs.version.outputs.publish }}
       RELEASE_TAG: v${{ needs.version.outputs.version }}
       REPOSITORY: ${{ github.repository }}
-      RELEASE_SHA: ${{ github.sha }}
+      RELEASE_SHA: ${{ needs.version.outputs.commit }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          ref: ${{ needs.version.outputs.commit }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
