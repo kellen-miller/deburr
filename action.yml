@@ -39,6 +39,10 @@ inputs:
     description: On pull requests, audit the base commit, compare, and annotate only what got worse.
     required: false
     default: "true"
+  comment:
+    description: On pull requests, keep one comment (edited in place) listing what got worse. It is created only when something got worse and needs pull-requests write permission; without it the step emits a notice and the job still passes.
+    required: false
+    default: "true"
 
 outputs:
   report:
@@ -377,6 +381,87 @@ runs:
         fi
 
         exit "$status"
+
+    - name: Comment on pull request
+      if: ${{ !cancelled() && inputs.comment == 'true' && steps.audit.outputs.directory != '' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        DEBURR_DIRECTORY: ${{ steps.audit.outputs.directory }}
+        DEBURR_EVENT: ${{ github.event_name }}
+        DEBURR_PR_NUMBER: ${{ github.event.pull_request.number }}
+        DEBURR_PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        DEBURR_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        set -uo pipefail
+
+        marker='<!-- deburr-comment -->'
+        permission_hint='Grant pull-requests: write to the job (not available on fork pull requests) to enable it, or set comment: false.'
+
+        skip() {
+          printf '::notice title=deburr::Pull request comment skipped: %s %s\n' "$1" "$permission_hint"
+          exit 0
+        }
+
+        if [[ "$DEBURR_EVENT" != pull_request && "$DEBURR_EVENT" != pull_request_target ]]; then
+          printf '::notice title=deburr::Pull request comment skipped: the event is %s, not a pull request. Set comment: false to silence this.\n' "$DEBURR_EVENT"
+          exit 0
+        fi
+
+        if [[ "$DEBURR_EVENT" == pull_request && "$DEBURR_PR_HEAD_REPO" != "$GITHUB_REPOSITORY" ]]; then
+          skip 'fork pull requests get a read-only token.'
+        fi
+
+        comparison="$DEBURR_DIRECTORY/comparison.md"
+        if [[ ! -f "$comparison" ]]; then
+          printf '::notice title=deburr::Pull request comment not updated: there is no comparison with the base commit.\n'
+          exit 0
+        fi
+
+        # The comparison renderer writes `<!-- deburr-worse:N -->` first when it
+        # reached a conclusion; without it the comment is left as it is.
+        worse=$(sed -n 's/^<!-- deburr-worse:\([0-9][0-9]*\) -->$/\1/p' "$comparison" | head -n 1)
+        if [[ -z "$worse" ]]; then
+          printf '::notice title=deburr::Pull request comment not updated: the comparison reached no conclusion.\n'
+          exit 0
+        fi
+
+        api="repos/$GITHUB_REPOSITORY"
+        comment_ids=$(gh api --paginate "$api/issues/$DEBURR_PR_NUMBER/comments" \
+          --jq ".[] | select(.body | contains(\"$marker\")) | .id" 2>/dev/null) \
+          || skip 'the token could not read pull request comments.'
+        comment_id="${comment_ids%%$'\n'*}"
+
+        if [[ "$worse" -eq 0 && -z "$comment_id" ]]; then
+          exit 0
+        fi
+
+        run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        body_file="$DEBURR_DIRECTORY/comment.md"
+        {
+          printf '%s\n' "$marker"
+          if [[ "$worse" -eq 0 ]]; then
+            printf '### Deburr\n\n**Nothing got worse** as of %s.\n' "${DEBURR_SHA:0:7}"
+          else
+            # A comment holds at most 65536 characters. Cut at a line boundary
+            # well below that; the job summary always has the full table.
+            if [[ $(wc -c < "$comparison") -gt 60000 ]]; then
+              head -c 60000 "$comparison" | sed '$d'
+              printf '\n_Table cut to fit a comment. The job summary has every row._\n'
+            else
+              cat "$comparison"
+            fi
+          fi
+          printf '\n[Workflow run](%s)\n' "$run_url"
+        } > "$body_file"
+
+        if [[ -n "$comment_id" ]]; then
+          gh api --method PATCH "$api/issues/comments/$comment_id" -F "body=@$body_file" >/dev/null 2>&1 \
+            || skip 'the token could not edit the comment.'
+        else
+          gh api --method POST "$api/issues/$DEBURR_PR_NUMBER/comments" -F "body=@$body_file" >/dev/null 2>&1 \
+            || skip 'the token could not create the comment.'
+        fi
 
     - name: Upload report
       if: ${{ !cancelled() && inputs.upload == 'true' && steps.audit.outputs.directory != '' }}

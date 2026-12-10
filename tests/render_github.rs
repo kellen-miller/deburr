@@ -364,3 +364,29 @@ fn github_comparison_counts_unmatched_items_in_one_sentence() {
         "::notice title=deburr::0 got worse, 0 improved. 1 items could not be matched between the reports\n"
     );
 }
+
+#[test]
+fn github_comparison_annotates_the_worst_first() {
+    let comparison = comparison_with(
+        (0..12)
+            .map(|index| {
+                let function = Function {
+                    cyclomatic: 20 + index,
+                    ..big_function(index, 30)
+                };
+
+                change(ChangeState::New, None, Some(function))
+            })
+            .collect(),
+    );
+    let output = comparison_in(&comparison, Format::Github);
+    let warnings = annotations(&output);
+
+    assert_eq!(warnings.len(), 10, "{output}");
+    assert!(warnings[0].contains("cyclomatic 31"), "{}", warnings[0]);
+    assert!(warnings[9].contains("cyclomatic 22"), "{}", warnings[9]);
+    assert!(
+        !output.contains("cyclomatic 20") && !output.contains("cyclomatic 21"),
+        "the two mildest are the ones dropped:\n{output}"
+    );
+}

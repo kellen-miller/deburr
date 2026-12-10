@@ -256,7 +256,32 @@ status is unchanged. When `path` is a subdirectory, annotations also come from
 the whole-repository audit, and the comparison appears only in the summary.
 Set `compare-base: false` to skip all of this.
 
+GitHub shows at most 10 warning, 10 error, and 10 notice annotations per step
+(50 per job) from workflow commands and drops the rest silently, so the
+comparison annotates the 10 worst items that got worse first (weighted by
+cyclomatic complexity, copied lines, or finding severity) and a notice says how
+many were left out. The "This pull request" table in the job summary is never
+capped: every item that got worse or improved, worst first, plus the count of
+items that could not be matched.
+
+Annotations do not appear in the pull request's Conversation tab or in
+`gh pr view`, so the action also keeps one comment on the pull request:
+
+- It is found by the hidden marker `<!-- deburr-comment -->` and edited in
+  place on every run, never duplicated.
+- It is created only when at least one item got worse. It holds the same table
+  as the job summary and a link to the workflow run. If a later run finds
+  nothing worse, the comment is updated to say so.
+- It needs `pull-requests: write`. On fork pull requests, without that
+  permission, or on events other than pull requests, the action skips the
+  comment, emits a notice naming the permission, and the job still passes.
+- Set `comment: false` to turn it off.
+
 ```yaml
+permissions:
+  contents: read
+  pull-requests: write # for the pull request comment
+
 steps:
   - uses: actions/checkout@v4
 
@@ -264,7 +289,11 @@ steps:
     with:
       path: .
       compare-base: true # the default
+      comment: true # the default
 ```
+
+Two invocations in one pull request share the one comment; set `comment: false`
+on all but one.
 
 | Input | Default | Description |
 | --- | --- | --- |
@@ -277,6 +306,7 @@ steps:
 | `upload` | `true` | Upload `report.json` and `report.html` as an artifact |
 | `artifact-name` | `deburr-report` | Artifact name; unique per workflow run, so give each invocation in one run its own name or set `upload: false` |
 | `compare-base` | `true` | On pull requests, audit the base commit and compare |
+| `comment` | `true` | On pull requests, keep one comment listing what got worse (needs `pull-requests: write`) |
 
 The action needs neither Go, Node, nor a clone detector. The step fails on
 analyzer errors, not on findings alone. The artifact upload uses

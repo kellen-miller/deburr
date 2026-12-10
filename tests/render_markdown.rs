@@ -326,3 +326,42 @@ fn markdown_comparison_links_the_after_location() {
         &[&format!("[main.go:1]({LINK_BASE}/main.go#L1-L5)")],
     );
 }
+
+#[test]
+fn markdown_comparison_lists_every_entry_worst_first() {
+    let mut comparison = sample_comparison();
+    comparison.function_changes = (0..40)
+        .map(|index| {
+            let mut change = comparison.function_changes[0].clone();
+            change.state = ChangeState::CrossedThreshold;
+            let mut after = change.after.clone().expect("after");
+            after.name = format!("F{index:02}");
+            after.cyclomatic = 20 + index;
+            change.after = Some(after);
+
+            change
+        })
+        .collect();
+
+    let output = comparison_in(&comparison, Format::Markdown);
+
+    assert_eq!(output.matches("| 🔺 |").count(), 40, "no cap:\n{output}");
+    assert!(
+        output.find("F39").expect("worst") < output.find("F00").expect("mildest"),
+        "worst first:\n{output}"
+    );
+    assert!(
+        output.starts_with("<!-- deburr-worse:40 -->\n"),
+        "worse count marker:\n{output}"
+    );
+}
+
+#[test]
+fn markdown_comparison_without_a_conclusion_has_no_worse_marker() {
+    let mut comparison = sample_comparison();
+    comparison.compatible = false;
+
+    let output = comparison_in(&comparison, Format::Markdown);
+
+    assert!(!output.contains("deburr-worse"), "{output}");
+}
