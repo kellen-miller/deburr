@@ -11,7 +11,7 @@ use askama::Template;
 
 use super::filters::{self, escape};
 use super::summary::{
-    ChangeEntry, ComparisonSummary, DirectoryLoad, Fact, Summary, WorkItem, WorkKind, summarize,
+    ComparisonSummary, DirectoryLoad, Fact, Summary, WorkItem, WorkKind, summarize,
     summarize_comparison,
 };
 use super::text::kind_word;
@@ -26,9 +26,6 @@ const DIRECTORIES: usize = 5;
 
 /// Locations named per cell before `+N more`.
 const PLACES: usize = 3;
-
-/// Rows per comparison list before `… N more`.
-const ENTRIES: usize = 25;
 
 #[derive(Template)]
 #[template(path = "report.md")]
@@ -90,15 +87,6 @@ struct ComparisonPage<'a> {
 }
 
 impl ComparisonPage<'_> {
-    fn shown<'e>(&self, entries: &'e [ChangeEntry]) -> &'e [ChangeEntry] {
-        &entries[..entries.len().min(ENTRIES)]
-    }
-
-    /// Entries cut from a list.
-    fn hidden(&self, entries: &[ChangeEntry]) -> usize {
-        entries.len().saturating_sub(ENTRIES)
-    }
-
     fn kind_word(&self, kind: &WorkKind) -> &'static str {
         kind_word(*kind)
     }

@@ -59,6 +59,7 @@ pub fn summarize_comparison(comparison: &Comparison) -> ComparisonSummary {
             before: before.to_owned(),
             after: after.to_owned(),
             location: Some(location_of(function)),
+            weight: function.cyclomatic,
         };
 
         match (change.state, &change.before, &change.after) {
@@ -128,6 +129,10 @@ pub fn summarize_comparison(comparison: &Comparison) -> ComparisonSummary {
         better.push(group_entry(&group, &lines, "gone"));
     }
 
+    // Worst first, so a cap on annotations drops the least important. The
+    // sort is stable: equal weights keep findings, functions, clones order.
+    worse.sort_by_key(|entry| std::cmp::Reverse(entry.weight));
+
     ComparisonSummary {
         verdict: format!("{} got worse, {} improved", worse.len(), better.len()),
         conclusive: true,
@@ -138,6 +143,12 @@ pub fn summarize_comparison(comparison: &Comparison) -> ComparisonSummary {
 }
 
 fn finding_entry(finding: &Finding, before: &str, after: &str) -> ChangeEntry {
+    let weight = match finding.severity.to_lowercase().as_str() {
+        "error" => 100,
+        "notice" => 5,
+        _ => 50,
+    };
+
     ChangeEntry {
         kind: WorkKind::Finding,
         title: finding.message.clone(),
@@ -148,6 +159,7 @@ fn finding_entry(finding: &Finding, before: &str, after: &str) -> ChangeEntry {
             start: finding.start,
             end: finding.end,
         }),
+        weight,
     }
 }
 
@@ -158,5 +170,6 @@ fn group_entry(group: &Group<'_>, before: &str, after: &str) -> ChangeEntry {
         before: before.to_owned(),
         after: after.to_owned(),
         location: group.regions.first().cloned(),
+        weight: group.copied_lines,
     }
 }

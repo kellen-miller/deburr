@@ -141,6 +141,10 @@ pub struct ChangeEntry {
     pub before: String,
     pub after: String,
     pub location: Option<Location>,
+    /// How bad the entry is, so the worst can be listed and annotated first.
+    /// A function weighs its cyclomatic complexity, a copied group its copied
+    /// lines, and a finding a fixed amount for its severity.
+    pub weight: u32,
 }
 
 /// `8219` as `8,219`.
