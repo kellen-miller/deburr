@@ -1,6 +1,6 @@
 [package]
 name = "deburr"
-version = "1.1.3"
+version = "1.2.0"
 edition = "2024"
 rust-version = "1.97"
 description = "Deterministic cleanup evidence for Go and TypeScript code"
