@@ -190,8 +190,8 @@ from the report, and the file itself stays analyzed.
 **Cyclomatic complexity** starts at 1 and adds one for each `if` (including
 `if let` and `else if`), `while` (including `while let`), `for`, `match` arm
 other than a bare `_`, match guard (on top of its arm), `let ... else`, `&&`
-and `||` (including each `&&` in an `if let` chain), and `?`. `loop` adds
-nesting only. Unlike TypeScript, an `else if` does not nest deeper than the
+and `||` (including each `&&` in an `if let` chain). The `?` operator is not
+counted: it propagates an error on a straight line. `loop` adds nesting only. Unlike TypeScript, an `else if` does not nest deeper than the
 `if` that heads its chain.
 
 **Known limitation: macros.** tree-sitter does not parse the inside of macro

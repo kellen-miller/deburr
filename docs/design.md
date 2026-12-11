@@ -210,11 +210,13 @@ Repeated names get `#2`, `#3` and are identity-ambiguous, as in TypeScript.
 
 **Complexity.** Cyclomatic complexity starts at 1 and adds one for each
 `if_expression` (so `if let` and every `else if`), `while_expression` (so
-`while let`), `for_expression`, `try_expression` (`?`), `match` arm unless its
+`while let`), `for_expression`, `match` arm unless its
 whole pattern is `_`, match guard (so a guarded arm adds two, arm plus guard,
 and `_ if guard` is a guarded arm, not the catch-all), `let ... else`, `&&` and `||`
 (`binary_expression`), and each `&&` joining the conjuncts of an `if let`
-chain. `loop` adds nesting only. Nesting constructs are `if`, `while`, `for`,
+chain. The `?` operator (`try_expression`) adds nothing: it propagates an error
+on a straight line, and counting it made functions with many fallible steps and
+no branching look complex. `loop` adds nesting only. Nesting constructs are `if`, `while`, `for`,
 `loop`, and `match`. An `if` that is the body of an `else` clause stays at the
 depth of the `if` that heads the chain, so `else if` chains do not deepen,
 unlike TypeScript's.

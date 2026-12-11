@@ -7,6 +7,10 @@
 //! in a trait `impl`, `Trait::method` in a trait's default body, and
 //! `parent::{closure#N}` for closures.
 //!
+//! Cyclomatic complexity counts `if`, `while`, `for`, `match` arms, guards,
+//! `let ... else`, `&&` and `||`. The `?` operator is not counted: it
+//! propagates an error on a straight line and adds no branching to read.
+//!
 //! Macro bodies (`macro_rules!` and the token trees of macro invocations) are
 //! not parsed into expressions by the grammar, so code inside them is not
 //! measured.
@@ -32,13 +36,9 @@ pub static RULES: LanguageRules = LanguageRules {
     },
     function_kinds: &["function_item", "closure_expression"],
     // `if let` and `while let` are the same kinds as `if` and `while`; `loop`
-    // adds nesting only.
-    decision_kinds: &[
-        "if_expression",
-        "while_expression",
-        "for_expression",
-        "try_expression",
-    ],
+    // adds nesting only. `?` (`try_expression`) is error propagation on a
+    // straight line, not a branch a reader has to hold, so it adds nothing.
+    decision_kinds: &["if_expression", "while_expression", "for_expression"],
     decision_weight: Some(decision_weight),
     test_regions: Some(test_regions),
     nesting_kinds: &[

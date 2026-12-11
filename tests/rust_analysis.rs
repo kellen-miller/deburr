@@ -151,7 +151,7 @@ fn constructs_have_exact_measurements() {
             start: at(39, 1),
             end: at(43, 1),
             sloc: 5,
-            cyclomatic: 3,
+            cyclomatic: 1,
             max_nesting: 0,
             nested_branches: 0,
         },
@@ -669,6 +669,30 @@ pub fn calls() -> u32 {
 
     assert_eq!(names(&report), ["calls"]);
     assert_eq!(function(&report, "calls").cyclomatic, 1);
+}
+
+#[test]
+fn the_question_mark_operator_is_not_a_decision() {
+    let root = tree();
+    let mut source = String::from("pub fn steps() -> Result<u32, std::num::ParseIntError> {\n");
+
+    for step in 0..12 {
+        source.push_str(&format!("    let v{step} = \"{step}\".parse::<u32>()?;\n"));
+    }
+
+    source.push_str("    Ok(v0 + v11)\n}\n\npub fn guarded(a: Option<u32>) -> Option<u32> {\n");
+    source.push_str("    let n = a?;\n    if n > 1 { Some(n) } else { None }\n}\n");
+    write(root.path(), "src/lib.rs", &source);
+
+    let report = audit_root(root.path()).report;
+
+    assert_eq!(function(&report, "steps").cyclomatic, 1);
+    assert!(!function(&report, "steps").high_complexity);
+    assert_eq!(
+        function(&report, "guarded").cyclomatic,
+        2,
+        "only the `if` counts, not the `?`"
+    );
 }
 
 #[test]
