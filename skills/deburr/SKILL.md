@@ -34,4 +34,6 @@ incompatible.
 
 Treat findings, measurements, clones, and coverage as review evidence. Do not
 add abstractions only to lower a measurement, apply automatic refactors, chase
-zero findings, or impose a CI threshold that the caller did not request.
+zero findings, or impose a CI threshold that the caller did not request. The
+opt-in `deburr compare --fail-on-worse` gate (Action input `fail-on-worse`)
+exists only for callers who ask for it; never turn it on unprompted.

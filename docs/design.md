@@ -374,7 +374,18 @@ cover only items that got worse. Annotation paths for the comparison are not
 rewritten relative to the workspace, so they are used only when the audited
 directory is the workspace root. Every failure in this path (fetch, worktree,
 base audit, incompatible reports) is downgraded to a note in the summary and
-the whole-repository annotations. The job's status is always the head audit's.
+the whole-repository annotations. The job's status is the head audit's unless
+the caller opts in with `fail-on-worse`.
+
+`fail-on-worse` is the one opt-in exception. After annotations and the summary
+are written, the Action runs `compare --fail-on-worse` on the same two reports
+and fails the job (after printing one `::error title=deburr::` line) when the
+CLI exits nonzero, or when the comparison could not be made at all. The CLI
+gate fails, with exit code 3, when `summarize_comparison` lists anything as
+worse or the comparison is inconclusive; exit 1 stays "could not run". The later
+comment and upload steps run on `!cancelled()`, so a failed job still comments
+and uploads. Without a pull request comparison to gate, the input is ignored
+with a notice, like `comment`.
 
 ## Comparison identity
 

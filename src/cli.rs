@@ -2,7 +2,10 @@
 //! output-file safety.
 //!
 //! Exit codes: 0 success, 1 failure (including an audit whose report was
-//! written but hit analysis errors), 2 usage error.
+//! written but hit analysis errors), 2 usage error, 3 `compare --fail-on-worse`
+//! found something worse or reached no conclusion. Code 3 is only ever used
+//! after the comparison was written, so it tells "the gate failed" apart from
+//! "Deburr could not run".
 
 use std::env;
 use std::fs::{self, File};
@@ -27,6 +30,9 @@ use crate::review::{self, ReviewError};
 mod workspace_paths;
 
 use workspace_paths::{github_path_prefix, prefix_comparison_paths, prefix_paths};
+
+/// Exit code of `compare --fail-on-worse` when the gate fails.
+const GATE_FAILED_EXIT_CODE: u8 = 3;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -121,6 +127,9 @@ struct CompareArgs {
     /// Source tree of the after report, for links and code snippets
     #[arg(long, value_name = "DIR")]
     source: Option<PathBuf>,
+    /// Exit 3 when anything got worse or the reports allow no conclusion
+    #[arg(long)]
+    fail_on_worse: bool,
 }
 
 #[derive(Debug, Args)]
@@ -359,6 +368,30 @@ fn compare_command(args: &CompareArgs) -> Result<ExitCode, CliError> {
     emit(args.output.as_deref(), "write comparison", |out| {
         render::render_comparison(&comparison, &source, style, args.format, out)
     })?;
+
+    if args.fail_on_worse {
+        let summary = render::summary::summarize_comparison(&comparison);
+
+        if !summary.conclusive {
+            say(
+                &mut io::stderr(),
+                &format!("gate failed: {}", summary.verdict),
+            );
+
+            return Ok(ExitCode::from(GATE_FAILED_EXIT_CODE));
+        }
+
+        if !summary.worse.is_empty() {
+            say(
+                &mut io::stderr(),
+                &format!("gate failed: {} got worse", summary.worse.len()),
+            );
+
+            return Ok(ExitCode::from(GATE_FAILED_EXIT_CODE));
+        }
+
+        return Ok(ExitCode::SUCCESS);
+    }
 
     if !comparison.compatible || !comparison.complete {
         say(
