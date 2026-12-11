@@ -128,6 +128,20 @@ measurement settings make reports incompatible, and `deburr compare` says so
 instead of drawing a conclusion. Rerun the baseline with the same version and
 settings before comparing. See [docs/design.md](docs/design.md) for details.
 
+### Exit codes and the gate
+
+Deburr never fails because of what it finds. Exit codes: `0` success, `1`
+failure (Deburr could not run, an audit hit analysis errors, or `compare` could
+not draw a conclusion), `2` usage error.
+
+`deburr compare BEFORE AFTER --fail-on-worse` is an opt-in gate. It renders and
+writes the comparison exactly as without the flag, then exits `3` when the
+comparison's summary lists anything as worse, or when the reports are
+incompatible or incomplete (no evidence that nothing got worse). It prints one
+line on standard error saying why, such as `deburr: gate failed: 2 items got
+worse`. Exit `3` always means "the gate failed after a comparison was written";
+exit `1` still means Deburr could not run. Without the flag, nothing changes.
+
 ### Reviewing findings
 
 `review init` creates a ledger to annotate with decisions and evidence;
@@ -176,8 +190,8 @@ from the report, and the file itself stays analyzed.
 **Cyclomatic complexity** starts at 1 and adds one for each `if` (including
 `if let` and `else if`), `while` (including `while let`), `for`, `match` arm
 other than a bare `_`, match guard (on top of its arm), `let ... else`, `&&`
-and `||` (including each `&&` in an `if let` chain), and `?`. `loop` adds
-nesting only. Unlike TypeScript, an `else if` does not nest deeper than the
+and `||` (including each `&&` in an `if let` chain). The `?` operator is not
+counted: it propagates an error on a straight line. `loop` adds nesting only. Unlike TypeScript, an `else if` does not nest deeper than the
 `if` that heads its chain.
 
 **Known limitation: macros.** tree-sitter does not parse the inside of macro
@@ -295,6 +309,34 @@ steps:
 Two invocations in one pull request share the one comment; set `comment: false`
 on all but one.
 
+The action never fails for findings by default. To require that a pull request
+makes nothing worse, set `fail-on-worse: true`:
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+
+steps:
+  - uses: actions/checkout@v4
+
+  - uses: kellen-miller/deburr@v1.0.0
+    with:
+      path: .
+      fail-on-worse: true
+```
+
+On pull requests with `compare-base: true`, the job then fails when the
+comparison lists anything that got worse, reaches no conclusion (incompatible or
+incomplete reports), or could not be made at all (for example the base commit
+could not be fetched). The decision is `deburr compare --fail-on-worse`. The
+action emits one `::error title=deburr::` line saying why, and still writes the
+annotations, the job summary, the pull request comment, and the artifact before
+the job fails. On other events, or with `compare-base: false`, there is nothing
+to compare: the input is ignored with a notice and the job is unaffected, as
+with `comment`. Set `fail-on-worse` only where it applies, or the notice is all
+you get.
+
 | Input | Default | Description |
 | --- | --- | --- |
 | `path` | `.` | File or directory to audit |
@@ -307,9 +349,10 @@ on all but one.
 | `artifact-name` | `deburr-report` | Artifact name; unique per workflow run, so give each invocation in one run its own name or set `upload: false` |
 | `compare-base` | `true` | On pull requests, audit the base commit and compare |
 | `comment` | `true` | On pull requests, keep one comment listing what got worse (needs `pull-requests: write`) |
+| `fail-on-worse` | `false` | On pull requests with `compare-base: true`, fail the job when anything got worse, the comparison reaches no conclusion, or it cannot be made. Ignored with a notice elsewhere |
 
 The action needs neither Go, Node, nor a clone detector. The step fails on
-analyzer errors, not on findings alone. The artifact upload uses
+analyzer errors, not on findings alone, unless you opt in with `fail-on-worse`. The artifact upload uses
 `actions/upload-artifact` pinned to a commit.
 
 ## Changes from the Go version

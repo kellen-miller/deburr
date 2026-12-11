@@ -210,11 +210,13 @@ Repeated names get `#2`, `#3` and are identity-ambiguous, as in TypeScript.
 
 **Complexity.** Cyclomatic complexity starts at 1 and adds one for each
 `if_expression` (so `if let` and every `else if`), `while_expression` (so
-`while let`), `for_expression`, `try_expression` (`?`), `match` arm unless its
+`while let`), `for_expression`, `match` arm unless its
 whole pattern is `_`, match guard (so a guarded arm adds two, arm plus guard,
 and `_ if guard` is a guarded arm, not the catch-all), `let ... else`, `&&` and `||`
 (`binary_expression`), and each `&&` joining the conjuncts of an `if let`
-chain. `loop` adds nesting only. Nesting constructs are `if`, `while`, `for`,
+chain. The `?` operator (`try_expression`) adds nothing: it propagates an error
+on a straight line, and counting it made functions with many fallible steps and
+no branching look complex. `loop` adds nesting only. Nesting constructs are `if`, `while`, `for`,
 `loop`, and `match`. An `if` that is the body of an `else` clause stays at the
 depth of the `if` that heads the chain, so `else if` chains do not deepen,
 unlike TypeScript's.
@@ -374,7 +376,18 @@ cover only items that got worse. Annotation paths for the comparison are not
 rewritten relative to the workspace, so they are used only when the audited
 directory is the workspace root. Every failure in this path (fetch, worktree,
 base audit, incompatible reports) is downgraded to a note in the summary and
-the whole-repository annotations. The job's status is always the head audit's.
+the whole-repository annotations. The job's status is the head audit's unless
+the caller opts in with `fail-on-worse`.
+
+`fail-on-worse` is the one opt-in exception. After annotations and the summary
+are written, the Action runs `compare --fail-on-worse` on the same two reports
+and fails the job (after printing one `::error title=deburr::` line) when the
+CLI exits nonzero, or when the comparison could not be made at all. The CLI
+gate fails, with exit code 3, when `summarize_comparison` lists anything as
+worse or the comparison is inconclusive; exit 1 stays "could not run". The later
+comment and upload steps run on `!cancelled()`, so a failed job still comments
+and uploads. Without a pull request comparison to gate, the input is ignored
+with a notice, like `comment`.
 
 ## Comparison identity
 

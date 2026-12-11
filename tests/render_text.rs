@@ -405,6 +405,8 @@ fn cleanup_guide_describes_built_in_duplication() {
             "--min-clone-tokens",
             "--min-clone-lines",
             "on by default",
+            "never fails for findings by",
+            "--fail-on-worse",
         ],
     );
     for removed in [

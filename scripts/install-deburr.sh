@@ -88,7 +88,19 @@ fi
 mkdir "$work/unpacked"
 case "$archive" in
   *.tar.gz) tar -xzf "$work/$archive" -C "$work/unpacked" ;;
-  *.zip) unzip -q "$work/$archive" -d "$work/unpacked" ;;
+  *.zip)
+    # Windows runner images do not always carry unzip. Windows itself ships a
+    # tar that reads zip archives; the tar on Git Bash's PATH is GNU tar, which
+    # does not.
+    if command -v unzip >/dev/null 2>&1; then
+      unzip -q "$work/$archive" -d "$work/unpacked"
+    elif [[ -n ${SYSTEMROOT:-} ]]; then
+      "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$work/$archive" -C "$work/unpacked"
+    else
+      printf 'unzip is needed to unpack %s\n' "$archive" >&2
+      exit 1
+    fi
+    ;;
 esac
 
 if [[ ! -f $work/unpacked/$binary ]]; then

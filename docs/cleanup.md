@@ -139,7 +139,11 @@ The GitHub Action invokes this same CLI. It audits once, prints annotations,
 writes the markdown report to the job summary, and uploads `report.json` and
 `report.html` as an artifact. On pull requests it audits the base commit too and
 annotates only what the pull request made worse. It does not add an independent
-analyzer or mandatory quality threshold.
+analyzer or mandatory quality threshold, and it never fails for findings by
+default. A caller who wants "this pull request may not make anything worse" must
+ask for it: `deburr compare BEFORE AFTER --fail-on-worse` exits 3 (after writing
+the comparison) when anything got worse or the reports allow no conclusion, and
+the Action input `fail-on-worse: true` applies it on pull requests.
 
 Duplication analysis is built in and on by default. Deburr tokenizes the files
 it already analyzed and finds repeated token runs in them. Nothing outside the
@@ -155,7 +159,9 @@ nothing.) The report records the duplication status (`measured`,
 `not_requested`, or `error`) and both minimums, so a later comparison cannot
 confuse a settings change with a code change; `compare` treats reports with
 different duplication settings as incompatible. Deburr has no duplication
-threshold and never fails an audit because of one. Read the percentages and
+threshold and never fails an audit because of one. (The opt-in
+`compare --fail-on-worse` gate looks at what got worse between two reports, not
+at a duplication threshold.) Read the percentages and
 clones as evidence.
 
 Each category's percentage is the number of distinct code lines covered by any

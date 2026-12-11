@@ -43,6 +43,10 @@ inputs:
     description: On pull requests, keep one comment (edited in place) listing what got worse. It is created only when something got worse and needs pull-requests write permission; without it the step emits a notice and the job still passes.
     required: false
     default: "true"
+  fail-on-worse:
+    description: "On pull requests with compare-base: true, fail the job when the comparison lists anything that got worse, reaches no conclusion, or cannot be made. Annotations, the summary, the comment, and the artifact are still produced. Ignored with a notice on other events and with compare-base: false."
+    required: false
+    default: "false"
 
 outputs:
   report:
@@ -178,6 +182,7 @@ runs:
         DEBURR_SUMMARY: ${{ inputs.summary }}
         DEBURR_UPLOAD: ${{ inputs.upload }}
         DEBURR_COMPARE_BASE: ${{ inputs.compare-base }}
+        DEBURR_FAIL_ON_WORSE: ${{ inputs.fail-on-worse }}
         DEBURR_EVENT: ${{ github.event_name }}
         DEBURR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       run: |
@@ -191,11 +196,11 @@ runs:
             ;;
         esac
 
-        for value in "$DEBURR_DUPLICATES" "$DEBURR_SUMMARY" "$DEBURR_UPLOAD" "$DEBURR_COMPARE_BASE"; do
+        for value in "$DEBURR_DUPLICATES" "$DEBURR_SUMMARY" "$DEBURR_UPLOAD" "$DEBURR_COMPARE_BASE" "$DEBURR_FAIL_ON_WORSE"; do
           case "$value" in
             true|false) ;;
             *)
-              printf 'The Deburr duplicates, summary, upload, and compare-base inputs must be true or false.\n' >&2
+              printf 'The Deburr duplicates, summary, upload, compare-base, and fail-on-worse inputs must be true or false.\n' >&2
               exit 2
               ;;
           esac
@@ -280,8 +285,11 @@ runs:
 
         # On pull requests, audit the base commit the same way and compare, so
         # annotations and the summary lead with what this pull request changed.
-        # A failure anywhere here only drops the comparison, never the job.
+        # A failure anywhere here only drops the comparison, never the job,
+        # unless fail-on-worse is true: then the gate fails the job, but only
+        # at the end, after annotations and the summary are written.
         base_tree=""
+        base_json="$invocation_dir/base.json"
         compare_note=""
 
         cleanup_base() {
@@ -293,7 +301,6 @@ runs:
         trap cleanup_base EXIT
 
         compare_with_base() {
-          local base_json="$invocation_dir/base.json"
           local base_target
 
           if is_absolute_path "$DEBURR_PATH"; then
@@ -347,11 +354,32 @@ runs:
           fi
         }
 
+        gate_failure=""
+
         if [[ "$DEBURR_COMPARE_BASE" == true && ( "$DEBURR_EVENT" == pull_request || "$DEBURR_EVENT" == pull_request_target ) ]]; then
-          if ! compare_with_base; then
+          if compare_with_base; then
+            if [[ "$DEBURR_FAIL_ON_WORSE" == true ]]; then
+              # The CLI decides: exit 3 means something got worse or there is
+              # no conclusion, and its standard error says which.
+              gate_status=0
+              "$DEBURR_BIN" compare "$base_json" "$report_json" --fail-on-worse --format text \
+                --output "$invocation_dir/gate.txt" 2>"$invocation_dir/gate.err" || gate_status=$?
+              if [[ "$gate_status" -ne 0 ]]; then
+                gate_failure=$(sed -n 's/^deburr: gate failed: //p' "$invocation_dir/gate.err" | head -n 1)
+                if [[ -z "$gate_failure" ]]; then
+                  gate_failure="Deburr could not run the comparison gate (exit $gate_status)"
+                fi
+              fi
+            fi
+          else
             rm -f "$invocation_dir/comparison.md" "$invocation_dir/comparison.github"
             printf 'Pull-request comparison unavailable: %s.\n' "$compare_note" >&2
+            if [[ "$DEBURR_FAIL_ON_WORSE" == true ]]; then
+              gate_failure="the comparison with the base commit could not be made: $compare_note"
+            fi
           fi
+        elif [[ "$DEBURR_FAIL_ON_WORSE" == true ]]; then
+          printf '::notice title=deburr::fail-on-worse ignored: it needs compare-base: true on a pull request event, and the event is %s with compare-base %s.\n' "$DEBURR_EVENT" "$DEBURR_COMPARE_BASE"
         fi
 
         # Workflow commands on stdout become annotations, so print exactly one
@@ -378,6 +406,13 @@ runs:
         output="$(file_for "$DEBURR_FORMAT")"
         if [[ -f "$output" ]]; then
           printf 'report=%s\n' "$output" >> "$GITHUB_OUTPUT"
+        fi
+
+        if [[ -n "$gate_failure" ]]; then
+          printf '::error title=deburr::fail-on-worse: %s\n' "$gate_failure"
+          if [[ "$status" -eq 0 ]]; then
+            status=1
+          fi
         fi
 
         exit "$status"

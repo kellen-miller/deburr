@@ -176,6 +176,22 @@ jobs:
         shell: bash
         run: test "$OUTCOME" = failure
 
+      - name: Reject an invalid fail-on-worse value
+        id: rejected-gate
+        continue-on-error: true
+        uses: ./
+        with:
+          path: tests/corpus/dup
+          format: json
+          fail-on-worse: maybe
+          upload: false
+
+      - name: Verify the invalid fail-on-worse value was rejected
+        env:
+          OUTCOME: ${{ steps.rejected-gate.outcome }}
+        shell: bash
+        run: test "$OUTCOME" = failure
+
       # This pull-request run also exercises pull-request mode: the Action
       # fetches the base commit, audits it, and compares. Any failure there
       # must fall back to plain annotations without failing the step.
@@ -212,6 +228,7 @@ jobs:
           summary: false
           upload: false
           compare-base: false
+          fail-on-worse: true
 
       - name: Verify the text report has no escape codes
         env:

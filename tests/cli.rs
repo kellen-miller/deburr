@@ -302,3 +302,135 @@ fn render_ignores_a_source_that_does_not_match_the_report() {
     assert!(!stdout.contains("return 1"), "snippet leaked into output");
     assert!(stderr(&output).contains("showing locations only"));
 }
+
+const SIMPLE_GO: &str = "package a\n\nfunc One() int {\n\treturn 1\n}\n";
+
+/// A Go function whose cyclomatic complexity is over the limit of 10.
+fn complex_go() -> String {
+    let mut source = String::from("package a\n\nfunc Branchy(n int) int {\n");
+
+    for step in 0..12 {
+        source.push_str(&format!("\tif n == {step} {{\n\t\treturn {step}\n\t}}\n"));
+    }
+
+    source.push_str("\treturn n\n}\n");
+
+    source
+}
+
+/// Audits a one-file Go tree to JSON in `output_dir`; returns the report path.
+fn audit_source(
+    output_dir: &tempfile::TempDir,
+    name: &str,
+    source: &str,
+    extra: &[&str],
+) -> String {
+    let tree = tempfile::tempdir().expect("tempdir");
+    fs::write(tree.path().join("a.go"), source).expect("write source");
+
+    let report = output_dir.path().join(name);
+    let mut args = vec![
+        "audit",
+        tree.path().to_str().expect("utf-8 path"),
+        "--format",
+        "json",
+        "--quiet",
+        "--output",
+        report.to_str().expect("utf-8 path"),
+    ];
+    args.extend_from_slice(extra);
+    let output = deburr(&args);
+
+    assert_eq!(code(&output), 0, "stderr: {}", stderr(&output));
+
+    report.to_str().expect("utf-8 path").to_owned()
+}
+
+#[test]
+fn compare_fail_on_worse_passes_when_nothing_got_worse() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let before = audit_source(&dir, "before.json", SIMPLE_GO, &[]);
+    let after = audit_source(&dir, "after.json", SIMPLE_GO, &[]);
+    let output = deburr(&["compare", &before, &after, "--fail-on-worse"]);
+
+    assert_eq!(code(&output), 0, "stderr: {}", stderr(&output));
+    assert!(!stderr(&output).contains("gate failed"));
+}
+
+#[test]
+fn compare_fail_on_worse_exits_three_after_writing_when_something_got_worse() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let before = audit_source(&dir, "before.json", SIMPLE_GO, &[]);
+    let after = audit_source(&dir, "after.json", &complex_go(), &[]);
+    let written = dir.path().join("comparison.md");
+    let output = deburr(&[
+        "compare",
+        &before,
+        &after,
+        "--fail-on-worse",
+        "--format",
+        "markdown",
+        "--output",
+        written.to_str().expect("utf-8 path"),
+    ]);
+
+    assert_eq!(code(&output), 3, "stderr: {}", stderr(&output));
+    assert!(
+        stderr(&output).contains("deburr: gate failed: 1 got worse"),
+        "stderr: {}",
+        stderr(&output)
+    );
+    assert!(
+        fs::read_to_string(&written)
+            .expect("comparison written before the gate fails")
+            .contains("<!-- deburr-worse:1 -->")
+    );
+}
+
+#[test]
+fn compare_fail_on_worse_exits_three_without_a_conclusion() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let before = audit_source(&dir, "before.json", SIMPLE_GO, &[]);
+    let after = audit_source(&dir, "after.json", SIMPLE_GO, &["--no-duplicates"]);
+    let output = deburr(&["compare", &before, &after, "--fail-on-worse"]);
+
+    assert_eq!(code(&output), 3, "stderr: {}", stderr(&output));
+    assert!(
+        stderr(&output).contains("deburr: gate failed: No conclusion"),
+        "stderr: {}",
+        stderr(&output)
+    );
+    assert!(
+        !String::from_utf8_lossy(&output.stdout).is_empty(),
+        "the comparison is still written"
+    );
+}
+
+#[test]
+fn compare_without_fail_on_worse_ignores_what_got_worse() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let before = audit_source(&dir, "before.json", SIMPLE_GO, &[]);
+    let worse = audit_source(&dir, "worse.json", &complex_go(), &[]);
+    let unrelated = audit_source(&dir, "unrelated.json", SIMPLE_GO, &["--no-duplicates"]);
+    let output = deburr(&["compare", &before, &worse]);
+
+    assert_eq!(code(&output), 0, "stderr: {}", stderr(&output));
+    assert!(!stderr(&output).contains("gate failed"));
+
+    let inconclusive = deburr(&["compare", &before, &unrelated]);
+
+    assert_eq!(code(&inconclusive), 1, "stderr: {}", stderr(&inconclusive));
+    assert!(stderr(&inconclusive).contains("no improvement conclusion was made"));
+}
+
+#[test]
+fn compare_fail_on_worse_that_cannot_run_is_not_the_gate_code() {
+    let output = deburr(&[
+        "compare",
+        "/no/such/a.json",
+        "/no/such/b.json",
+        "--fail-on-worse",
+    ]);
+
+    assert_eq!(code(&output), 1);
+}

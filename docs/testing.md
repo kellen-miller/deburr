@@ -56,6 +56,12 @@ cannot assert the comparison text. Invocations that do not upload set
 comparison itself is checked end to end by a scratch-repository run after
 pushing, not by this workflow.
 
+Two more invocations cover `fail-on-worse`: an invalid value must fail, and
+`fail-on-worse: true` with `compare-base: false` must pass (ignored with a
+notice). The gate's decision is covered by the `compare_fail_on_worse_*` tests
+in `tests/cli.rs`; the workflow cannot assert a failing gate on its own pull
+request.
+
 The corrupted-checksum case flips the first hex digit of the digest to a
 different digit and asserts the file changed before running the negative test,
 so it cannot silently become a no-op.
