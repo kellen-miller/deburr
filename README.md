@@ -40,7 +40,7 @@ cannot read or parse, not because findings exist.
 Download a prebuilt binary from the
 [releases page](https://github.com/kellen-miller/deburr/releases). Archives
 exist for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`,
-`x86_64-apple-darwin`, `aarch64-apple-darwin`, and `x86_64-pc-windows-msvc`,
+`aarch64-apple-darwin`, and `x86_64-pc-windows-msvc`,
 next to a `SHA256SUMS` file. The install script downloads over HTTPS, verifies
 the checksum, and refuses to install on a mismatch:
 
