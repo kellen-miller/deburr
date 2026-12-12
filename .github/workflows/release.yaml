@@ -1,7 +1,7 @@
 name: Release
 
 # A tag or published release never exists without verified binaries. The
-# shared release action only computes the version (dry-run mode); five targets
+# shared release action only computes the version (dry-run mode); four targets
 # are built and smoke-tested; one job writes SHA256SUMS and runs the install
 # script against the local archives. Publishing then goes through a draft
 # release (GitHub creates the tag only when the draft is published): create the
@@ -216,7 +216,7 @@ jobs:
         run: |
           set -euo pipefail
           archives=(deburr-*)
-          test "${#archives[@]}" -eq 5
+          test "${#archives[@]}" -eq 4
           sha256sum deburr-* > SHA256SUMS
           cat SHA256SUMS
 

@@ -84,7 +84,7 @@ without verified assets:
 
 1. `version` runs the shared release action with `dry-run: 'true'`, which only
    computes the next version.
-2. `build` compiles and smoke-tests the five targets and uploads the archives
+2. `build` compiles and smoke-tests the four targets and uploads the archives
    as workflow artifacts.
 3. One `release` job writes `SHA256SUMS` and runs `scripts/install-deburr.sh`
    against the local directory. This step also runs in the manual dry run.
@@ -106,7 +106,7 @@ anything is created; a leftover draft from an interrupted run is replaced.
 ## Release dry run
 
 Run the `Release` workflow manually (`workflow_dispatch`, `dry-run` left at
-`true`). It builds and smoke-tests all five targets with a placeholder version,
+`true`). It builds and smoke-tests all four targets with a placeholder version,
 assembles `SHA256SUMS`, and checks the install script against the archives. It
 creates no draft, release, or tag.
 
