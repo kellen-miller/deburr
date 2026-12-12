@@ -55,7 +55,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: next
-        uses: kellen-miller/ci/.github/actions/release@ce487a82cf104195d4bd565eb89e63b592010c4c # v2.3.0
+        uses: kellen-miller/ci/.github/actions/release@ed8812e8888564ff5e2af83583cf3f4a17ce918f # v3.0.1
         with:
           dry-run: 'true'
           token: ${{ github.token }}
@@ -94,14 +94,14 @@ jobs:
       # rulesets; every later job builds and tags that commit.
       - id: app
         if: ${{ steps.plan.outputs.publish == 'true' }}
-        uses: kellen-miller/ci/.github/actions/github-app-auth@ce487a82cf104195d4bd565eb89e63b592010c4c # v2.3.0
+        uses: kellen-miller/ci/.github/actions/github-app-auth@ed8812e8888564ff5e2af83583cf3f4a17ce918f # v3.0.1
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           configure-git: 'true'
       - id: sync
         if: ${{ steps.plan.outputs.publish == 'true' }}
-        uses: kellen-miller/ci/.github/actions/commit-release-version@ce487a82cf104195d4bd565eb89e63b592010c4c # v2.3.0
+        uses: kellen-miller/ci/.github/actions/commit-release-version@ed8812e8888564ff5e2af83583cf3f4a17ce918f # v3.0.1
         with:
           version: ${{ steps.plan.outputs.version }}
           token: ${{ steps.app.outputs.token }}
