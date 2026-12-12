@@ -408,7 +408,7 @@ dirty tree into a scan failure.
 ## Release contract
 
 The release workflow computes the next version without publishing, builds and
-smoke-tests five targets with `DEBURR_VERSION` set to that version, writes one
+smoke-tests four targets with `DEBURR_VERSION` set to that version, writes one
 `SHA256SUMS`, checks `scripts/install-deburr.sh` against the assembled
 archives, and only then creates the release and attaches the assets. If the
 upload fails, the release and tag are deleted so no tag exists without binaries.
