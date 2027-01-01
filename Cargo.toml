@@ -10,7 +10,7 @@ publish = false
 [dependencies]
 askama = "0.16"
 clap = { version = "4", features = ["derive"] }
-cpd-core = "=0.1.23"
+cpd-core = "=0.2.0"
 hex = "0.4"
 rayon = "1"
 serde = { version = "1", features = ["derive"] }
