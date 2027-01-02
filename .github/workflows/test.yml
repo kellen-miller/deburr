@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - id: paths
-        uses: kellen-miller/ci/.github/actions/changed-paths@ed8812e8888564ff5e2af83583cf3f4a17ce918f # v3.0.1
+        uses: kellen-miller/ci/.github/actions/changed-paths@6c5800af2dff71a413e467d1745b35ca339f8f29 # v3.1.0
         with:
           filters: |
             {
@@ -69,7 +69,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Rust
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           cache: false
           rustflags: ''
@@ -322,7 +322,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Rust
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           cache: false
           rustflags: ''
